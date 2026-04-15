@@ -1,0 +1,2118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cifrador</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: rgba(255, 255, 255, 0.05);
+      --surface-2: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f4f4f4;
+      --muted: #9ca3af;
+      --accent: #60a5fa;
+      --ok: #34d399;
+      --danger: #f87171;
+      --radius: 16px;
+      --nav-h: 98px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --glow: #60a5fa;
+    }
+    body.light {
+      --bg: #f4f5f7;
+      --surface: rgba(255, 255, 255, 0.85);
+      --surface-2: rgba(255, 255, 255, 0.94);
+      --border: rgba(0, 0, 0, 0.1);
+      --text: #101114;
+      --muted: #626b78;
+      --accent: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100%;
+      overflow-x: hidden;
+      overflow-y: hidden;
+      overscroll-behavior: none;
+    }
+    body {
+      position: fixed;
+      width: 100%;
+    }
+    #app { min-height: 100vh; position: relative; }
+    #glow {
+      position: fixed;
+      top: -128px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(98vw, 680px);
+      height: 420px;
+      pointer-events: none;
+      z-index: 0;
+      filter: blur(60px);
+      background: radial-gradient(circle at center, var(--glow) 0%, rgba(0, 0, 0, 0) 75%);
+      transition: opacity .6s ease, background 1.2s linear;
+      opacity: .34;
+      will-change: opacity, background;
+    }
+    #glow::after {
+      content: "";
+      position: absolute;
+      inset: -26px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, color-mix(in srgb, var(--glow) 78%, white 22%) 0%, rgba(0, 0, 0, 0) 78%);
+      opacity: .28;
+      filter: blur(108px);
+      pointer-events: none;
+    }
+    #glow.active {
+      opacity: .6;
+    }
+    .header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 10px;
+      gap: 8px;
+    }
+    .pill, .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 12px;
+      backdrop-filter: blur(10px);
+    }
+    .pill { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .brand {
+      flex: 1;
+      text-align: center;
+      font-weight: 800;
+      letter-spacing: .2px;
+      font-size: 21px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--ok); }
+    .pages {
+      position: absolute;
+      inset: 72px 0 calc(var(--nav-h) + var(--safe-bottom)) 0;
+      z-index: 1;
+      
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    .page {
+      display: none;
+      height: 100%;
+      overflow-y: auto;
+      padding: 8px 12px 14px;
+      -webkit-overflow-scrolling: touch;
+      animation: pageIn .24s ease;
+    }
+    .page.active { display: block; }
+    @keyframes pageIn { from { opacity: .65; transform: translateY(6px);} to { opacity: 1; transform: translateY(0);} }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+      backdrop-filter: blur(10px);
+      transition: transform .2s ease, border-color .2s ease, background .2s ease;
+      animation: cardIn .24s ease;
+    }
+    @keyframes cardIn { from { opacity: .4; transform: translateY(8px);} to {opacity:1; transform: translateY(0);} }
+    h3 { margin: 0 0 10px; font-size: 15px; }
+    textarea, input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: rgba(255,255,255,.03);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+    textarea { min-height: 90px; resize: vertical; max-height: 200px; }
+    .counter { margin-top: 8px; text-align: right; font-size: 12px; color: var(--muted); }
+    .row { display: flex; gap: 8px; }
+    .stack { margin-top: 12px; }
+    .stack-lg { margin-top: 16px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 10px;
+      font-size: 14px;
+      width: 100%;
+      cursor: pointer;
+      transition: transform .12s ease, box-shadow .2s ease, background .2s ease;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn:active { transform: scale(.96); }
+    .btn.tapfx { box-shadow: 0 0 0 2px rgba(96,165,250,.25) inset; }
+    .btn.primary { background: #2563eb; border-color: #2563eb; }
+    .feedback {
+      margin-top: 8px;
+      min-height: 18px;
+      font-size: 12px;
+      color: var(--muted);
+      transition: color .2s ease, opacity .2s ease, transform .2s ease;
+    }
+    .feedback.ok { color: var(--ok); }
+    .feedback.err { color: var(--danger); }
+    .feedback.flash { animation: feedbackIn .24s ease; }
+    @keyframes feedbackIn {
+      from { opacity: .2; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .shake { animation: shake .3s ease; }
+    @keyframes shake {
+      0%,100% { transform: translateX(0);}
+      25% { transform: translateX(-6px);}
+      75% { transform: translateX(6px);}
+    }
+    .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .toggle {
+      width: 50px; height: 28px; border-radius: 999px;
+      border: 1px solid var(--border); background: rgba(255,255,255,.12); position: relative; cursor: pointer;
+    }
+    .toggle::after {
+      content: "";
+      position: absolute;
+      left: 3px; top: 3px;
+      width: 20px; height: 20px; border-radius: 999px; background: #fff; transition: transform .2s ease;
+    }
+    .toggle.on::after { transform: translateX(22px); }
+    .pin-opts, .pin-dots, .keypad { display: none; }
+    .pin-opts.show { display: flex; }
+    .pin-dots.show { display: flex; }
+    .keypad.show { display: grid; }
+    .pin-opts { gap: 8px; margin: 8px 0; }
+    .pin-opt { flex: 1; text-align: center; padding: 8px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+    .pin-opt.sel { border-color: var(--accent); color: var(--accent); }
+    .pin-dots { gap: 10px; justify-content: center; margin: 8px 0; }
+    .pdot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--muted); }
+    .pdot.fill { background: var(--accent); border-color: var(--accent); animation: pop .14s ease; }
+    @keyframes pop { from { transform: scale(.7);} to { transform: scale(1);} }
+    .keypad { display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+    .nav {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(8px + var(--safe-bottom));
+      z-index: 3;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      backdrop-filter: blur(10px);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 8px 8px calc(8px + var(--safe-bottom));
+      gap: 8px;
+    }
+    .nav button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 14px;
+      padding: 12px 8px;
+      min-height: 56px;
+      font-size: 13px;
+      line-height: 1.15;
+      cursor: pointer;
+      width: 100%;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      position: relative;
+    }
+    .nav button > * { pointer-events: none; }
+    .nav button.active { color: var(--text); background: rgba(255,255,255,.12); box-shadow: 0 0 0 1px var(--border) inset; }
+    .list .item {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      padding: 10px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .empty { text-align: center; color: var(--muted); padding: 20px; }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      background: rgba(0,0,0,.6);
+      align-items: flex-end;
+    }
+    .modal.show { display: flex; }
+    .sheet {
+      width: 100%;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      padding: 14px 12px calc(14px + var(--safe-bottom));
+      animation: up .2s ease;
+    }
+    @keyframes up { from { transform: translateY(100%);} to { transform: translateY(0);} }
+    .codebox { background: rgba(255,255,255,.05); border: 1px solid var(--border); border-radius: 12px; padding: 10px; word-break: break-word; font-size: 12px; }
+    #cameraWrap { display: none; margin-top: 8px; }
+    #preview { width: 100%; border-radius: 12px; max-height: 220px; object-fit: cover; background: #000; }
+    #qrOut { margin-top: 8px; text-align: center; display: none; }
+    #qrOut > div { background: #fff; border-radius: 12px; display: inline-block; padding: 8px; }
+    .banner {
+      display: flex;
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(var(--nav-h) + var(--safe-bottom) + 8px);
+      z-index: 6;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      font-size: 13px;
+      transform: translateY(120%);
+      opacity: 0;
+      transition: transform .28s ease, opacity .28s ease;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .banner.show {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .banner button {
+      width: auto;
+      margin: 0;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .login-wrap {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 8;
+      background: var(--bg);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      backdrop-filter: blur(10px);
+    }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .muted.rules { line-height: 1.4; }
+    .strength-wrap { margin-top: 8px; }
+    .strength-bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .strength-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--danger);
+      transition: width .2s ease, background .2s ease;
+    }
+    .strength-label {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .strength-label.weak { color: var(--danger); }
+    .strength-label.medium { color: #facc15; }
+    .strength-label.strong { color: var(--ok); }
+    .dm-actions {
+      display: none;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .dm-actions.show { display: flex; }
+    .list .item.selecting {
+      cursor: pointer;
+      transition: background .2s ease, border-color .2s ease;
+    }
+    .list .item.selected {
+      border-color: var(--accent);
+      background: rgba(96,165,250,.12);
+    }
+    .dm-check {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: transparent;
+      flex: 0 0 auto;
+    }
+    .item.selected .dm-check {
+      border-color: var(--accent);
+      background: rgba(96,165,250,.18);
+      color: var(--accent);
+    }
+    .hint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .mini {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .list-scroll {
+      max-height: 310px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .online-scroll {
+      max-height: 380px;
+    }
+    .profile-hero {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .avatar-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+      flex: 0 0 auto;
+    }
+    .user-result {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .user-result-meta {
+      min-width: 0;
+      flex: 1;
+    }
+    .subtle-box {
+      background: rgba(255,255,255,.04);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .readonly {
+      opacity: .9;
+    }
+    .disabled {
+      opacity: .55;
+      pointer-events: none;
+    }
+    .save-modal-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .save-modal-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .lang-select { width: 100%; margin-top: 8px; }
+    select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: rgba(255,255,255,.03);
+      color: var(--text);
+      font-size: 15px;
+    }
+    .visual-vibe .card,
+    .visual-vibe .login-card,
+    .visual-vibe .nav {
+      animation: visualPulse .26s ease;
+    }
+    @keyframes visualPulse {
+      0% { box-shadow: 0 0 0 0 rgba(96,165,250,0); }
+      30% { box-shadow: 0 0 0 2px rgba(96,165,250,.18); }
+      100% { box-shadow: 0 0 0 0 rgba(96,165,250,0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-wrap" id="loginWrap">
+    <div class="login-card">
+      <h3 style="margin-bottom:14px;">🔐 Cifrador</h3>
+      <div class="stack">
+        <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px;" data-i18n="loginUser">Usuario</label>
+        <input id="usernameInput" type="text" placeholder="Tu usuario" data-i18n-ph="loginUserPh">
+        <button class="btn stack" id="continueAuthBtn" data-i18n="continue">Continuar</button>
+      </div>
+      <div id="createPassBox" class="stack-lg hidden">
+        <input id="newPass1" type="password" placeholder="Crear contraseña" data-i18n-ph="createPassword">
+        <input id="newPass2" type="password" placeholder="Repetir contraseña" style="margin-top:8px;" data-i18n-ph="repeatPassword">
+        <div class="muted rules" data-i18n="passwordRules">4-8 caracteres. Letras y números. Punto opcional. Sin espacios.</div>
+        <div class="hint" data-i18n="passwordHint">Evita usar tu nombre. Usa al menos 6 caracteres.</div>
+        <div class="strength-wrap">
+          <div class="strength-bar"><div class="strength-fill" id="createStrengthFill"></div></div>
+          <div class="strength-label" id="createStrengthLabel" data-i18n="passwordStrengthIdle">Seguridad de contraseña</div>
+        </div>
+        <button class="btn primary stack" id="createPassBtn" data-i18n="savePassword">Guardar contraseña</button>
+      </div>
+      <div id="loginPassBox" class="stack-lg hidden">
+        <input id="loginPass" type="password" placeholder="Ingresar contraseña" data-i18n-ph="enterPassword">
+        <button class="btn primary stack" id="loginBtn" data-i18n="login">Entrar</button>
+      </div>
+      <button class="btn stack hidden" id="biometricBtn">🔐 <span data-i18n="biometric">Face/Touch ID</span></button>
+      <div class="feedback" id="loginFeedback"></div>
+    </div>
+  </div>
+
+  <div id="app">
+    <div id="glow"></div>
+    <header class="header">
+      <div class="pill" id="modePill"><span class="dot"></span><span data-i18n="modeLocal">Modo local</span></div>
+      <div class="brand">🔐 Cifrador</div>
+      <div style="width:98px;"></div>
+    </header>
+    <main class="pages">
+      <section class="page active" id="home">
+        <article class="card">
+          <h3 data-i18n="generateMessage">Generar mensaje</h3>
+          <textarea id="messageInput" maxlength="200" placeholder="Escribe letras, números y espacios..." data-i18n-ph="messageInputPh"></textarea>
+          <div class="counter" id="counter">0 / 200</div>
+          <div class="row stack-lg" style="align-items:center;">
+            <span style="font-size:13px;color:var(--muted);" data-i18n="pinLabel">PIN</span>
+            <div class="toggle" id="pinToggle"></div>
+          </div>
+          <div class="pin-dots stack" id="pinDots"></div>
+          <div class="keypad stack" id="keypad"></div>
+          <div class="row stack-lg">
+            <button class="btn primary" id="generateBtn" data-i18n="generate">Generar</button>
+            <button class="btn" id="copyBtn" data-i18n="copy">Copiar</button>
+          </div>
+          <div class="row stack">
+            <button class="btn" id="qrBtn" data-i18n="createQr">Crear QR</button>
+            <button class="btn" id="saveBtn" data-i18n="saveFlow">Guardar / Enviar</button>
+          </div>
+          <div class="codebox stack" id="outputBox" style="display:none;"></div>
+          <div id="qrOut"><div id="qrTarget"></div></div>
+          <div class="feedback" id="homeFeedback"></div>
+        </article>
+        <article class="card">
+          <h3 data-i18n="readTab">Leer</h3>
+          <input id="readCodeInput" type="text" placeholder="Pega el código CAN aquí" data-i18n-ph="pasteCode">
+          <input id="readPinInput" type="text" placeholder="PIN (opcional)" class="stack" data-i18n-ph="pinOptional">
+          <button class="btn primary stack" id="decodeBtn" data-i18n="decode">Descifrar</button>
+          <div class="codebox stack" id="readOutput" style="display:none;"></div>
+          <div class="feedback" id="readFeedback"></div>
+        </article>
+        <article class="card">
+          <h3 data-i18n="quickActions">Acciones rápidas</h3>
+          <div class="quick">
+            <button class="btn" data-quick="kiss">💋 <span data-i18n="kiss">Beso</span></button>
+            <button class="btn" data-quick="money">💰 <span data-i18n="money">Dinero</span></button>
+            <button class="btn" data-quick="code">✅ <span data-i18n="identity">Identidad</span></button>
+          </div>
+        </article>
+      </section>
+      <section class="page" id="qr">
+        <article class="card">
+          <h3 data-i18n="scanQrCard">Escanear QR</h3>
+          <div class="row stack">
+            <button class="btn" id="scanBtn">📷 <span data-i18n="scanQr">Escanear QR</span></button>
+            <button class="btn" id="importBtn">🖼️ <span data-i18n="importQr">Importar QR</span></button>
+          </div>
+          <div class="muted stack" data-i18n="qrImportHelp">Si la cámara no funciona, usa importar imagen</div>
+          <input id="fileInput" type="file" accept="image/*" style="display:none;">
+          <div id="cameraWrap">
+            <video id="preview" autoplay playsinline muted></video>
+            <button class="btn" id="stopScanBtn" style="margin-top:8px;" data-i18n="stopCamera">Detener cámara</button>
+          </div>
+          <div class="feedback" id="qrFeedback"></div>
+        </article>
+        <article class="card">
+          <h3 data-i18n="findUser">Buscar usuario</h3>
+          <input id="findUserInput" type="text" placeholder="usuario_042">
+          <button class="btn primary stack" id="findUserBtn" data-i18n="find">Buscar</button>
+          <div class="feedback" id="findUserFeedback"></div>
+        </article>
+        <article class="card">
+          <h3 data-i18n="resultTitle">Resultado</h3>
+          <div id="userResultBox" class="subtle-box">
+            <div class="user-result">
+              <div class="avatar-badge" id="resultAvatar">?</div>
+              <div class="user-result-meta">
+                <div id="resultUsername">-</div>
+                <div class="mini" id="resultUserId">-</div>
+              </div>
+            </div>
+            <button class="btn stack" id="sendToFoundUserBtn" data-i18n="sendMessage">Enviar mensaje</button>
+          </div>
+        </article>
+      </section>
+      <section class="page" id="dm">
+        <article class="card">
+          <div class="section-head">
+            <h3 data-i18n="dmLocalTitle">YO</h3>
+            <span class="mini" data-i18n="dmLocalHint">Local</span>
+          </div>
+          <div class="dm-actions" id="dmActions">
+            <button class="btn" id="selectDmBtn" type="button" data-i18n="select">Seleccionar</button>
+            <button class="btn" id="deleteSelectedBtn" type="button" data-i18n="deleteSelected">Eliminar seleccionados</button>
+            <button class="btn" id="cancelSelectionBtn" type="button" data-i18n="cancelSelection">Cancelar selección</button>
+          </div>
+          <div id="dmList" class="list list-scroll"></div>
+          <div class="feedback" id="dmFeedback"></div>
+        </article>
+        <article class="card">
+          <div class="section-head">
+            <h3 data-i18n="dmOnlineTitle">ONLINE</h3>
+            <span class="mini" data-i18n="previewLabel">Preview</span>
+          </div>
+          <div id="onlineDmList" class="list list-scroll online-scroll"></div>
+          <div class="feedback" id="onlineDmFeedback"></div>
+        </article>
+      </section>
+      <section class="page" id="config">
+        <article class="card">
+          <h3 data-i18n="profileTitle">Perfil</h3>
+          <div class="profile-hero">
+            <div class="avatar-badge" id="profileAvatar">U</div>
+            <div>
+              <div id="profileUsername">-</div>
+              <div class="mini" id="profileUserId">-</div>
+            </div>
+          </div>
+          <input id="profileUsernameInput" class="readonly" type="text" readonly>
+          <input id="profileUserIdInput" class="stack readonly" type="text" readonly>
+        </article>
+        <article class="card">
+          <h3 data-i18n="cfgTitle">Config</h3>
+          <div class="row" style="align-items:center;margin-bottom:8px;">
+            <span style="font-size:14px;" data-i18n="darkMode">Dark mode</span>
+            <div class="toggle on" id="darkToggle"></div>
+          </div>
+          <div class="row" style="align-items:center;margin-bottom:8px;">
+            <span style="font-size:14px;" data-i18n="vibration">Vibration</span>
+            <div class="toggle on" id="vibrationToggle"></div>
+          </div>
+          <div style="font-size:14px;margin-bottom:6px;" data-i18n="pinDefault">Default PIN length</div>
+          <div class="pin-opts show">
+            <div class="pin-opt sel" id="cfg4">4</div>
+            <div class="pin-opt" id="cfg6">6</div>
+          </div>
+          <div style="font-size:14px;margin:12px 0 6px;" data-i18n="bgGlow">Color de glow de fondo</div>
+          <div class="pin-opts show">
+            <div class="pin-opt" id="glowBlue" data-i18n="blue">Azul</div>
+            <div class="pin-opt" id="glowPurple" data-i18n="purple">Morado</div>
+            <div class="pin-opt" id="glowGreen" data-i18n="green">Verde</div>
+            <div class="pin-opt" id="glowRgb" data-i18n="rgb">RGB</div>
+            <div class="pin-opt" id="glowOff" data-i18n="off">Off</div>
+          </div>
+        </article>
+        <article class="card">
+          <h3 data-i18n="securityTitle">Seguridad</h3>
+          <div class="muted" id="currentUserLabel">Usuario actual: -</div>
+          <input id="oldPassCfg" type="password" placeholder="Contraseña actual" class="stack" data-i18n-ph="currentPass">
+          <input id="newPassCfg1" type="password" placeholder="Nueva contraseña" class="stack" data-i18n-ph="newPass">
+          <input id="newPassCfg2" type="password" placeholder="Repetir nueva contraseña" class="stack" data-i18n-ph="repeatNewPass">
+          <div class="muted rules" data-i18n="passwordRules">4-8 caracteres. Letras y números. Punto opcional. Sin espacios.</div>
+          <div class="hint" data-i18n="passwordHint">Evita usar tu nombre. Usa al menos 6 caracteres.</div>
+          <div class="strength-wrap">
+            <div class="strength-bar"><div class="strength-fill" id="changeStrengthFill"></div></div>
+            <div class="strength-label" id="changeStrengthLabel" data-i18n="passwordStrengthIdle">Seguridad de contraseña</div>
+          </div>
+          <button class="btn stack" id="changePassBtn" data-i18n="changePass">Cambiar contraseña</button>
+          <button class="btn stack" id="logoutBtn" data-i18n="logout">Cerrar sesión</button>
+          <button class="btn stack" id="deleteUserBtn" data-i18n="deleteUser">Eliminar usuario</button>
+          <div class="feedback" id="userFeedback"></div>
+        </article>
+        <article class="card">
+          <h3 data-i18n="language">Idioma</h3>
+          <select class="lang-select" id="langSelect">
+            <option value="es">Español</option>
+            <option value="en">English</option>
+          </select>
+        </article>
+        <article class="card">
+          <h3 data-i18n="about">Acerca de</h3>
+          <div class="muted">Offline encrypted messaging</div>
+          <div class="muted" style="margin-top:6px;" data-i18n="versionPreview">v2.5 (Preview Online)</div>
+        </article>
+      </section>
+    </main>
+    <nav class="nav">
+      <button class="active" data-page="home">🏠 <span data-i18n="home">Home</span></button>
+      <button data-page="qr">📷 <span data-i18n="qrTab">QR</span></button>
+      <button data-page="dm">💬 <span data-i18n="dm">DM</span></button>
+      <button data-page="config">⚙️ <span data-i18n="config">Config</span></button>
+    </nav>
+    <div class="banner" id="bottomBanner">
+      <span data-i18n="onlineSoonNote">Modo online disponible próximamente</span>
+      <button id="closeBannerBtn" type="button" data-i18n="close">Cerrar</button>
+    </div>
+    <div class="modal" id="dmModal">
+      <div class="sheet">
+        <h3 id="modalTitle">Mensaje</h3>
+        <div class="codebox" id="modalCode"></div>
+        <input id="modalPinInput" type="password" placeholder="PIN" style="display:none;margin-top:8px;">
+        <div class="codebox" id="modalDecoded" style="display:none;margin-top:8px;"></div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn primary" id="modalOpenBtn" data-i18n="open">Abrir</button>
+          <button class="btn" id="modalSendBtn" data-i18n="sendMessage">Enviar mensaje</button>
+          <button class="btn" id="modalCloseBtn" data-i18n="close">Cerrar</button>
+        </div>
+        <div class="feedback" id="modalFeedback"></div>
+      </div>
+    </div>
+    <div class="modal" id="saveModal">
+      <div class="sheet">
+        <h3 data-i18n="saveMessage">Guardar mensaje</h3>
+        <div class="save-modal-actions">
+          <button class="btn primary" id="saveForMeBtn" data-i18n="saveForMe">Guardar para mí</button>
+          <button class="btn" id="sendUserBtn" data-i18n="sendUser">Enviar a usuario (próximamente)</button>
+          <button class="btn" id="saveModalCloseBtn" data-i18n="cancel">Cancelar</button>
+        </div>
+        <div class="save-modal-note" data-i18n="onlineSoonNote">La mensajería online llegará próximamente.</div>
+      </div>
+    </div>
+    <div class="modal" id="confirmModal">
+      <div class="sheet">
+        <h3 id="confirmTitle" data-i18n="confirmAction">Confirmar</h3>
+        <div class="muted" id="confirmText" style="margin-top:8px;">¿Estás seguro?</div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn" id="confirmCancelBtn" type="button" data-i18n="cancel">Cancelar</button>
+          <button class="btn primary" id="confirmOkBtn" type="button" data-i18n="confirm">Confirmar</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal" id="sendModal">
+      <div class="sheet">
+        <h3 data-i18n="sendMessage">Enviar mensaje</h3>
+        <div class="muted" id="sendModalSummary">-</div>
+        <input id="sendTargetInput" class="stack" type="text" placeholder="usuario_042">
+        <div class="codebox stack" id="sendTargetPreview">-</div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn primary" id="sendConfirmBtn" data-i18n="sendNow">Enviar ahora</button>
+          <button class="btn" id="sendCancelBtn" data-i18n="cancel">Cancelar</button>
+        </div>
+        <div class="feedback" id="sendFeedback"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const MAP = { A:"12", B:"45", C:"83", D:"27", E:"91", F:"64", G:"38", H:"56", I:"77", J:"29", K:"10", L:"72", M:"33", N:"48", O:"65", P:"84", Q:"19", R:"50", S:"92", T:"11", U:"67", V:"23", W:"88", X:"41", Y:"60", Z:"75" };
+    const INV = Object.fromEntries(Object.entries(MAP).map(([k,v]) => [v,k]));
+    const STATE = {
+      pinEnabled: false,
+      pinLength: Number(localStorage.getItem("cfgPinLength") || 4),
+      pin: "",
+      latestCode: "",
+      dms: JSON.parse(localStorage.getItem("cifradorDms") || "[]"),
+      onlineDms: JSON.parse(localStorage.getItem("cifradorOnlineDms") || "[]"),
+      vibration: localStorage.getItem("cfgVibration") !== "0",
+      dark: localStorage.getItem("cfgDark") !== "0",
+      onlineMode: localStorage.getItem("cfgOnlineMode") === "1",
+      glowPref: localStorage.getItem("cfgGlow") || "blue",
+      language: localStorage.getItem("cfgLang") || "es",
+      cameraStream: null,
+      scanFrameId: null,
+      scanCanvas: null,
+      scanCtx: null,
+      scanLastAttemptAt: 0,
+      scanStartedAt: 0,
+      scanHintShown: false,
+      scanConfirmedCode: "",
+      scanHitCount: 0,
+      scanRunning: false,
+      glowFrameId: null,
+      glowHue: Number(localStorage.getItem("cfgGlowHue") || 205),
+      dmSelectionMode: false,
+      selectedDmIds: [],
+      dmLongPressTimer: null,
+      dmSuppressClick: false,
+      confirmAction: null,
+      currentProfile: null,
+      userSearchResult: null,
+      sendContext: null,
+      selectedDm: null,
+      currentUser: ""
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const messageInput = $("messageInput");
+    const counter = $("counter");
+    const pinToggle = $("pinToggle");
+    const pinDots = $("pinDots");
+    const keypad = $("keypad");
+    const outputBox = $("outputBox");
+    const homeFeedback = $("homeFeedback");
+    const qrOut = $("qrOut");
+    const qrTarget = $("qrTarget");
+    const qrFeedback = $("qrFeedback");
+    const dmList = $("dmList");
+    const onlineDmList = $("onlineDmList");
+    const onlineDmFeedback = $("onlineDmFeedback");
+    const dmFeedback = $("dmFeedback");
+    const dmActions = $("dmActions");
+    const selectDmBtn = $("selectDmBtn");
+    const deleteSelectedBtn = $("deleteSelectedBtn");
+    const cancelSelectionBtn = $("cancelSelectionBtn");
+    const dmModal = $("dmModal");
+    const modalPinInput = $("modalPinInput");
+    const modalDecoded = $("modalDecoded");
+    const modalFeedback = $("modalFeedback");
+    const modalSendBtn = $("modalSendBtn");
+    const preview = $("preview");
+    const cameraWrap = $("cameraWrap");
+    const glow = $("glow");
+    const loginWrap = $("loginWrap");
+    const saveModal = $("saveModal");
+    const confirmModal = $("confirmModal");
+    const sendModal = $("sendModal");
+    const usernameInput = $("usernameInput");
+    const createStrengthFill = $("createStrengthFill");
+    const createStrengthLabel = $("createStrengthLabel");
+    const changeStrengthFill = $("changeStrengthFill");
+    const changeStrengthLabel = $("changeStrengthLabel");
+    const confirmTitle = $("confirmTitle");
+    const confirmText = $("confirmText");
+    const profileAvatar = $("profileAvatar");
+    const profileUsername = $("profileUsername");
+    const profileUserId = $("profileUserId");
+    const profileUsernameInput = $("profileUsernameInput");
+    const profileUserIdInput = $("profileUserIdInput");
+    const findUserInput = $("findUserInput");
+    const findUserFeedback = $("findUserFeedback");
+    const resultAvatar = $("resultAvatar");
+    const resultUsername = $("resultUsername");
+    const resultUserId = $("resultUserId");
+    const sendModalSummary = $("sendModalSummary");
+    const sendTargetInput = $("sendTargetInput");
+    const sendTargetPreview = $("sendTargetPreview");
+    const sendFeedback = $("sendFeedback");
+    const TEXTS = {
+      es: {
+        home: "Home", leer: "Leer", dm: "DM", config: "Config",
+        modeLocal: "Modo local", generateMessage: "Generar mensaje", pinLabel: "PIN",
+        generate: "Generar", copy: "Copiar", createQr: "Crear QR", saveToDm: "Guardar en DM",
+        messageInputPh: "Escribe letras, números y espacios...",
+        dmTitle: "DM", cfgTitle: "Config", darkMode: "Modo oscuro", vibration: "Vibración",
+        pinDefault: "PIN por defecto", bgGlow: "Color de glow de fondo", userTitle: "Usuario",
+        currentUser: "Usuario actual", currentPass: "Contraseña actual", newPass: "Nueva contraseña",
+        repeatNewPass: "Repetir nueva contraseña", changePass: "Cambiar contraseña", logout: "Cerrar sesión",
+        language: "Idioma", about: "Acerca de", close: "Cerrar", open: "Abrir",
+        saveMessage: "Guardar mensaje", saveForMe: "Guardar para mí", sendUser: "Enviar a usuario (próximamente)",
+        cancel: "Cancelar", onlineSoonNote: "La mensajería online llegará próximamente.",
+        loginUser: "Usuario", loginUserPh: "Tu usuario", continue: "Continuar",
+        createPassword: "Crear contraseña", repeatPassword: "Repetir contraseña",
+        savePassword: "Guardar contraseña", enterPassword: "Ingresar contraseña", login: "Entrar",
+        passwordRules: "4-6 caracteres, debe incluir letras y números, máximo 1 punto.",
+        quickActions: "Acciones rápidas", readTab: "Leer", pasteCode: "Pega el código CAN aquí",
+        pinOptional: "PIN (opcional)", decode: "Descifrar", qrSection: "Sección QR",
+        scanQr: "Escanear QR", importQr: "Importar QR", stopCamera: "Detener cámara",
+        biometric: "Face/Touch ID", kiss: "Beso", money: "Dinero", identity: "Identidad",
+        blue: "Azul", purple: "Morado", green: "Verde", rgb: "RGB", off: "Off",
+        emptyDm: "📭 Sin mensajes", view: "Ver", unlock: "Desbloquear",
+        protectedTitle: "🔐 Mensaje protegido", codeTitle: "📄 Mensaje cifrado",
+        noCodeToCopy: "No hay código para copiar.", scanningQr: "Escaneando QR...",
+        cameraStopped: "Cámara detenida.", qrDetectingHold: "Buscando QR estable...",
+        cameraOpenError: "No se pudo abrir la cámara.", noValidQr: "No se detectó un QR válido.",
+        invalidCanQr: "QR sin formato CAN válido.", protectedFromDm: "Código protegido. Ábrelo desde DM con PIN.",
+        decodedPrefix: "Decodificado", invalidSignature: "Firma inválida.",
+        enterUsername: "Ingresa usuario.", userNotFound: "Este usuario no tiene contraseña creada.",
+        wrongPassword: "Contraseña incorrecta.", fillBothFields: "Completa ambos campos.",
+        passMismatch: "Las contraseñas no coinciden.", passSavedLoginNow: "Contraseña guardada. Ahora inicia sesión.",
+        writeMessage: "Escribe un mensaje.", maxChars: "Máximo 200 caracteres.",
+        invalidChars: "Solo A-Z, números y espacio.", completePinDigits: "Completa el PIN de",
+        digitsSuffix: "dígitos.", codeGenerated: "Código generado.", copied: "✅ Copiado",
+        codeReady: "Código listo.", copyFailed: "No se pudo copiar.", generateFirst: "Primero genera un código.",
+        qrCreated: "QR creado.", noMessageSave: "No hay mensaje para guardar.", savedDm: "Guardado en DM.",
+        quickGenerated: "Acción rápida generada.", enterCode: "Ingresa un código.", invalidCode: "Código inválido.",
+        pinRequired: "Este código requiere PIN.", wrongPinAltered: "PIN incorrecto o código alterado.",
+        decodedMessage: "Mensaje descifrado.", enterPin: "Ingresa PIN.", wrongPin: "PIN incorrecto.",
+        dmDecoded: "Mensaje decodificado.", noActiveUser: "No hay usuario activo.",
+        fillAllFields: "Completa todos los campos.", newPassMismatch: "La nueva contraseña no coincide.",
+        currentPassWrong: "Contraseña actual incorrecta.", passUpdated: "Contraseña actualizada.",
+        sessionClosed: "Sesión cerrada.", userFound: "Usuario encontrado.", userNewCreate: "Usuario nuevo: crea contraseña.",
+        biometricsSoon: "Biometría próximamente.", deleteUser: "Eliminar usuario", userDeleted: "Usuario eliminado.",
+        passwordRuleError: "La contraseña debe tener 4-6 caracteres, incluir letras y números, y máximo 1 punto."
+      },
+      en: {
+        home: "Home", leer: "Read", dm: "DM", config: "Settings",
+        modeLocal: "Local mode", generateMessage: "Generate message", pinLabel: "PIN",
+        generate: "Generate", copy: "Copy", createQr: "Create QR", saveToDm: "Save to DM",
+        messageInputPh: "Type letters, numbers and spaces...",
+        dmTitle: "DM", cfgTitle: "Settings", darkMode: "Dark mode", vibration: "Vibration",
+        pinDefault: "Default PIN", bgGlow: "Background glow color", userTitle: "User",
+        currentUser: "Current user", currentPass: "Current password", newPass: "New password",
+        repeatNewPass: "Repeat new password", changePass: "Change password", logout: "Logout",
+        language: "Language", about: "About", close: "Close", open: "Open",
+        saveMessage: "Save message", saveForMe: "Save for me", sendUser: "Send to user (coming soon)",
+        cancel: "Cancel", onlineSoonNote: "Online messaging is coming soon.",
+        loginUser: "Username", loginUserPh: "Your username", continue: "Continue",
+        createPassword: "Create password", repeatPassword: "Repeat password",
+        savePassword: "Save password", enterPassword: "Enter password", login: "Login",
+        passwordRules: "4-6 characters, must include letters and numbers, max 1 dot.",
+        quickActions: "Quick Actions", readTab: "Read", pasteCode: "Paste CAN code here",
+        pinOptional: "PIN (optional)", decode: "Decode", qrSection: "QR Section",
+        scanQr: "Scan QR", importQr: "Import QR", stopCamera: "Stop camera",
+        biometric: "Face/Touch ID", kiss: "Kiss", money: "Money", identity: "Identity",
+        blue: "Blue", purple: "Purple", green: "Green", rgb: "RGB", off: "Off",
+        emptyDm: "📭 No messages", view: "View", unlock: "Unlock",
+        protectedTitle: "🔐 Protected message", codeTitle: "📄 Encrypted message",
+        noCodeToCopy: "No code to copy.", scanningQr: "Scanning QR...",
+        cameraStopped: "Camera stopped.", qrDetectingHold: "Looking for a stable QR...",
+        cameraOpenError: "Could not open camera.", noValidQr: "No valid QR was detected.",
+        invalidCanQr: "QR does not match CAN format.", protectedFromDm: "Protected code. Open it from DM with PIN.",
+        decodedPrefix: "Decoded", invalidSignature: "Invalid signature.",
+        enterUsername: "Enter username.", userNotFound: "This user has no password yet.",
+        wrongPassword: "Incorrect password.", fillBothFields: "Complete both fields.",
+        passMismatch: "Passwords do not match.", passSavedLoginNow: "Password saved. Now sign in.",
+        writeMessage: "Write a message.", maxChars: "Maximum 200 characters.",
+        invalidChars: "Only A-Z, numbers and spaces.", completePinDigits: "Complete the PIN with",
+        digitsSuffix: "digits.", codeGenerated: "Code generated.", copied: "✅ Copied",
+        codeReady: "Code ready.", copyFailed: "Could not copy.", generateFirst: "Generate a code first.",
+        qrCreated: "QR created.", noMessageSave: "No message to save.", savedDm: "Saved to DM.",
+        quickGenerated: "Quick action generated.", enterCode: "Enter a code.", invalidCode: "Invalid code.",
+        pinRequired: "This code requires PIN.", wrongPinAltered: "Incorrect PIN or altered code.",
+        decodedMessage: "Message decoded.", enterPin: "Enter PIN.", wrongPin: "Incorrect PIN.",
+        dmDecoded: "Message decoded.", noActiveUser: "No active user.",
+        fillAllFields: "Complete all fields.", newPassMismatch: "New passwords do not match.",
+        currentPassWrong: "Current password is incorrect.", passUpdated: "Password updated.",
+        sessionClosed: "Session closed.", userFound: "User found.", userNewCreate: "New user: create password.",
+        biometricsSoon: "Biometrics coming soon.", deleteUser: "Delete user", userDeleted: "User deleted.",
+        passwordRuleError: "Password must be 4-6 characters, include letters and numbers, and contain at most 1 dot."
+      }
+    };
+    TEXTS.es.passwordRules = "4-8 caracteres. Letras y números. Punto opcional. Sin espacios.";
+    TEXTS.es.passwordStrengthIdle = "Seguridad de contraseña";
+    TEXTS.es.strengthWeak = "Débil";
+    TEXTS.es.strengthMedium = "Media";
+    TEXTS.es.strengthStrong = "Fuerte";
+    TEXTS.es.deleteSelected = "Eliminar seleccionados";
+    TEXTS.es.deleteAll = "Eliminar todo";
+    TEXTS.es.selectionHint = "Mantén presionado para seleccionar mensajes.";
+    TEXTS.es.selectedCount = "seleccionados";
+    TEXTS.es.deletedSelected = "Mensajes eliminados.";
+    TEXTS.es.deletedAll = "Todos los mensajes fueron eliminados.";
+    TEXTS.es.passwordRuleError = "La contraseña debe tener entre 4 y 8 caracteres, puede usar letras, números y punto, y no debe llevar espacios.";
+    TEXTS.es.passwordHint = "Evita usar tu nombre. Usa al menos 6 caracteres.";
+    TEXTS.es.qrImportHelp = "Si la cámara no funciona, usa importar imagen";
+    TEXTS.es.qrCameraBlocked = "Tu navegador no permite cámara. Usa importar imagen.";
+    TEXTS.es.qrSearching = "Buscando QR...";
+    TEXTS.es.qrScanTimeoutHint = "No se detecta el QR. Acércalo o usa importar imagen.";
+    TEXTS.es.qrNoDetectImage = "QR no detectado. Intenta otra imagen.";
+    TEXTS.es.select = "Seleccionar";
+    TEXTS.es.cancelSelection = "Cancelar selección";
+    TEXTS.es.confirmAction = "Confirmar";
+    TEXTS.es.confirm = "Confirmar";
+    TEXTS.es.confirmDeleteSelected = "¿Seguro que quieres eliminar los mensajes seleccionados?";
+    TEXTS.es.confirmLogout = "¿Seguro que quieres cerrar sesión?";
+    TEXTS.es.saveFlow = "Guardar / Enviar";
+    TEXTS.es.qrTab = "QR";
+    TEXTS.es.scanQrCard = "Escanear QR";
+    TEXTS.es.findUser = "Buscar usuario";
+    TEXTS.es.find = "Buscar";
+    TEXTS.es.resultTitle = "Resultado";
+    TEXTS.es.sendMessage = "Enviar mensaje";
+    TEXTS.es.sendNow = "Enviar ahora";
+    TEXTS.es.dmLocalTitle = "YO";
+    TEXTS.es.dmLocalHint = "Local";
+    TEXTS.es.dmOnlineTitle = "ONLINE";
+    TEXTS.es.previewLabel = "Preview";
+    TEXTS.es.profileTitle = "Perfil";
+    TEXTS.es.securityTitle = "Seguridad";
+    TEXTS.es.versionPreview = "v2.5 (Preview Online)";
+    TEXTS.es.modeLocal = "Modo offline";
+    TEXTS.es.modeOnline = "Modo online (preview)";
+    TEXTS.es.offlineBanner = "Modo offline";
+    TEXTS.es.onlineBanner = "Preview online activo";
+    TEXTS.es.sendDisabledOffline = "EnvÃ­o desactivado en modo offline.";
+    TEXTS.es.userNotFoundSearch = "Usuario no encontrado.";
+    TEXTS.es.sendToUser = "Enviar a usuario";
+    TEXTS.es.sendModalEmpty = "Selecciona o genera un mensaje primero.";
+    TEXTS.es.sendPreviewEmpty = "Selecciona un usuario para continuar.";
+    TEXTS.es.sentPreview = "Mensaje enviado en preview.";
+    TEXTS.es.onlineEmpty = "Sin mensajes online simulados.";
+    TEXTS.en.passwordRules = "4-8 characters. Letters and numbers. Dot optional. No spaces.";
+    TEXTS.en.passwordStrengthIdle = "Password strength";
+    TEXTS.en.strengthWeak = "Weak";
+    TEXTS.en.strengthMedium = "Medium";
+    TEXTS.en.strengthStrong = "Strong";
+    TEXTS.en.deleteSelected = "Delete selected";
+    TEXTS.en.deleteAll = "Delete all";
+    TEXTS.en.selectionHint = "Long press to select messages.";
+    TEXTS.en.selectedCount = "selected";
+    TEXTS.en.deletedSelected = "Messages deleted.";
+    TEXTS.en.deletedAll = "All messages deleted.";
+    TEXTS.en.passwordRuleError = "Password must be 4 to 8 characters, may use letters, numbers, and dots, and must not contain spaces.";
+    TEXTS.en.passwordHint = "Avoid using your name. Use at least 6 characters.";
+    TEXTS.en.qrImportHelp = "If the camera does not work, use import image";
+    TEXTS.en.qrCameraBlocked = "Your browser does not allow camera. Use import image.";
+    TEXTS.en.qrSearching = "Searching for QR...";
+    TEXTS.en.qrScanTimeoutHint = "QR not found yet. Move it closer or use import image.";
+    TEXTS.en.qrNoDetectImage = "QR not detected. Try another image.";
+    TEXTS.en.select = "Select";
+    TEXTS.en.cancelSelection = "Cancel selection";
+    TEXTS.en.confirmAction = "Confirm";
+    TEXTS.en.confirm = "Confirm";
+    TEXTS.en.confirmDeleteSelected = "Are you sure you want to delete the selected messages?";
+    TEXTS.en.confirmLogout = "Are you sure you want to log out?";
+    TEXTS.en.saveFlow = "Save / Send";
+    TEXTS.en.qrTab = "QR";
+    TEXTS.en.scanQrCard = "Scan QR";
+    TEXTS.en.findUser = "Find user";
+    TEXTS.en.find = "Find";
+    TEXTS.en.resultTitle = "Result";
+    TEXTS.en.sendMessage = "Send message";
+    TEXTS.en.sendNow = "Send now";
+    TEXTS.en.dmLocalTitle = "ME";
+    TEXTS.en.dmLocalHint = "Local";
+    TEXTS.en.dmOnlineTitle = "ONLINE";
+    TEXTS.en.previewLabel = "Preview";
+    TEXTS.en.profileTitle = "Profile";
+    TEXTS.en.securityTitle = "Security";
+    TEXTS.en.versionPreview = "v2.5 (Preview Online)";
+    TEXTS.en.modeLocal = "Offline mode";
+    TEXTS.en.modeOnline = "Online mode (preview)";
+    TEXTS.en.offlineBanner = "Offline mode";
+    TEXTS.en.onlineBanner = "Online preview active";
+    TEXTS.en.sendDisabledOffline = "Sending is disabled in offline mode.";
+    TEXTS.en.userNotFoundSearch = "User not found.";
+    TEXTS.en.sendToUser = "Send to user";
+    TEXTS.en.sendModalEmpty = "Generate or select a message first.";
+    TEXTS.en.sendPreviewEmpty = "Select a user to continue.";
+    TEXTS.en.sentPreview = "Message sent in preview.";
+    TEXTS.en.onlineEmpty = "No simulated online messages yet.";
+
+    function setFeedback(el, msg, type = "") {
+      el.className = "feedback" + (type ? " " + type : "");
+      el.textContent = msg;
+      void el.offsetWidth;
+      el.classList.add("flash");
+    }
+    function t(key) {
+      return (TEXTS[STATE.language] && TEXTS[STATE.language][key]) || key;
+    }
+    function applyLanguage() {
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        el.textContent = t(el.dataset.i18n);
+      });
+      document.querySelectorAll("[data-i18n-ph]").forEach((el) => {
+        el.placeholder = t(el.dataset.i18nPh);
+      });
+      $("currentUserLabel").textContent = t("currentUser") + ": " + (STATE.currentUser || "-");
+      updatePasswordStrength($("newPass1"), createStrengthFill, createStrengthLabel);
+      updatePasswordStrength($("newPassCfg1"), changeStrengthFill, changeStrengthLabel);
+      renderModeUi();
+      renderProfile();
+      renderQrUserResult(STATE.userSearchResult);
+      renderOnlineDm();
+    }
+    function vibrate(ms = 20) {
+      if (STATE.vibration && navigator.vibrate) {
+        navigator.vibrate(ms);
+        return;
+      }
+      if (STATE.vibration) triggerVisualVibe(ms);
+    }
+    function triggerVisualVibe(ms = 20) {
+      document.body.classList.remove("visual-vibe");
+      void document.body.offsetWidth;
+      document.body.classList.add("visual-vibe");
+      setTimeout(() => document.body.classList.remove("visual-vibe"), Math.max(180, ms + 120));
+    }
+    async function hashPassword(password) {
+      const enc = new TextEncoder().encode(password);
+      const buffer = await crypto.subtle.digest("SHA-256", enc);
+      return Array.from(new Uint8Array(buffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+    function hash(text) {
+      let h = 0;
+      for (let i = 0; i < text.length; i += 1) {
+        h = ((h << 5) - h) + text.charCodeAt(i);
+        h |= 0;
+      }
+      return Math.abs(h).toString(36).toUpperCase().slice(0, 6).padEnd(6, "X");
+    }
+    function validInput(raw) {
+      return /^[A-Z0-9 ]+$/.test(raw);
+    }
+    function validatePasswordRules(password) {
+      return /^[A-Za-z0-9.]{4,8}$/.test(password);
+    }
+    function getPasswordStrength(password) {
+      if (!password) return { level: "", width: "0%", text: t("passwordStrengthIdle"), color: "var(--danger)" };
+      const username = (STATE.currentUser || normalizeUser(usernameInput.value)).replace(/_/g, "");
+      const simple = password.toLowerCase();
+      const hasLetters = /[A-Za-z]/.test(password);
+      const hasNumbers = /[0-9]/.test(password);
+      let score = 0;
+      if (password.length >= 5) score = 1;
+      if (hasLetters && hasNumbers && password.length >= 5) score = 2;
+      if (hasLetters && hasNumbers && password.length >= 6) score = 3;
+      if (/^(.)\1+$/.test(password) || /(?:0123|1234|2345|3456|4567|5678|6789|abcd|qwer|asdf)/i.test(password)) score -= 1;
+      if (username && simple.includes(username)) score -= 1;
+      score = Math.max(1, Math.min(3, score));
+      if (password.length < 5 || !hasLetters || !hasNumbers) {
+        score = 1;
+      }
+      if (score >= 3) {
+        return { level: "strong", width: "100%", text: t("strengthStrong"), color: "var(--ok)" };
+      }
+      if (score === 2) {
+        return { level: "medium", width: "68%", text: t("strengthMedium"), color: "#facc15" };
+      }
+      return { level: "weak", width: "34%", text: t("strengthWeak"), color: "var(--danger)" };
+    }
+    function updatePasswordStrength(inputEl, fillEl, labelEl) {
+      const strength = getPasswordStrength(inputEl.value.trim());
+      fillEl.style.width = strength.width;
+      fillEl.style.background = strength.color;
+      labelEl.textContent = strength.text;
+      labelEl.className = "strength-label" + (strength.level ? " " + strength.level : "");
+    }
+    function encodeText(raw) {
+      const up = raw.toUpperCase();
+      if (!validInput(up)) return { error: "Solo se permite A-Z, números y espacio." };
+      const rev = up.split("").reverse().join("");
+      let cipher = "";
+      for (const ch of rev) {
+        if (ch === " ") cipher += "00";
+        else if (MAP[ch]) cipher += MAP[ch];
+        else cipher += ch;
+      }
+      return { cipher };
+    }
+    function decodeCipher(cipher) {
+      let tmp = "";
+      let i = 0;
+      while (i < cipher.length) {
+        const two = cipher.slice(i, i + 2);
+        if (two === "00") {
+          tmp += " ";
+          i += 2;
+        } else if (INV[two]) {
+          tmp += INV[two];
+          i += 2;
+        } else {
+          tmp += cipher[i];
+          i += 1;
+        }
+      }
+      return tmp.split("").reverse().join("");
+    }
+    function buildCode(msg, pin = "") {
+      const encoded = encodeText(msg);
+      if (encoded.error) return encoded;
+      const pinMark = pin ? "P" : "N";
+      const sign = hash(encoded.cipher + "|" + pinMark + "|" + hash(pin || "NONE"));
+      return { code: "CAN." + pinMark + "." + encoded.cipher + "." + sign };
+    }
+    function parseCode(code) {
+      const parts = code.split(".");
+      if (parts.length !== 4 || parts[0] !== "CAN") return { error: "Formato inválido." };
+      const pinMark = parts[1];
+      const cipher = parts[2];
+      const sign = parts[3];
+      return { pinMark, cipher, sign };
+    }
+    function signMatches(parsed, pin = "") {
+      const candidate = hash(parsed.cipher + "|" + parsed.pinMark + "|" + hash(pin || "NONE"));
+      return candidate === parsed.sign;
+    }
+
+    function drawPinDots() {
+      pinDots.innerHTML = "";
+      for (let i = 0; i < STATE.pinLength; i += 1) {
+        const d = document.createElement("div");
+        d.className = "pdot" + (i < STATE.pin.length ? " fill" : "");
+        pinDots.appendChild(d);
+      }
+    }
+    function buildKeypad() {
+      keypad.innerHTML = "";
+      const keys = ["1","2","3","4","5","6","7","8","9","⌫","0","✓"];
+      keys.forEach((k) => {
+        const b = document.createElement("button");
+        b.className = "btn";
+        b.textContent = k;
+        b.type = "button";
+        b.addEventListener("click", () => {
+          if (k === "⌫") STATE.pin = STATE.pin.slice(0, -1);
+          else if (k === "✓") return;
+          else if (STATE.pin.length < STATE.pinLength) STATE.pin += k;
+          drawPinDots();
+          vibrate();
+        });
+        keypad.appendChild(b);
+      });
+    }
+    function applyPinUi() {
+      pinToggle.classList.toggle("on", STATE.pinEnabled);
+      pinDots.classList.toggle("show", STATE.pinEnabled);
+      keypad.classList.toggle("show", STATE.pinEnabled);
+      if (!STATE.pinEnabled) STATE.pin = "";
+      drawPinDots();
+    }
+
+    function updateCounter() {
+      const v = messageInput.value;
+      counter.textContent = v.length + " / 200";
+    }
+
+    async function copyTextCompat(text, feedbackEl) {
+      if (!text) {
+        setFeedback(feedbackEl, t("noCodeToCopy"), "err");
+        return false;
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) {}
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        ta.style.top = "0";
+        ta.setAttribute("readonly", "");
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return !!ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function triggerDmGlow(type) {
+      const color = type === "kiss" ? "#f472b6" : type === "money" ? "#22c55e" : type === "protected" ? "#a78bfa" : "#60a5fa";
+      document.documentElement.style.setProperty("--glow", color);
+      glow.classList.add("active");
+      setTimeout(() => {
+        glow.classList.remove("active");
+        applyStaticGlow();
+      }, 1200);
+    }
+
+    function stopGlowAnimation() {
+      if (STATE.glowFrameId) cancelAnimationFrame(STATE.glowFrameId);
+      STATE.glowFrameId = null;
+    }
+    function animateRgbGlow() {
+      stopGlowAnimation();
+      let lastTime = 0;
+      const step = (time) => {
+        if (STATE.glowPref !== "rgb") return;
+        if (!lastTime) lastTime = time;
+        const delta = time - lastTime;
+        lastTime = time;
+        STATE.glowHue = (STATE.glowHue + (delta * 0.02)) % 360;
+        localStorage.setItem("cfgGlowHue", String(Math.round(STATE.glowHue)));
+        document.documentElement.style.setProperty("--glow", "hsla(" + STATE.glowHue.toFixed(1) + ", 92%, 64%, 0.92)");
+        STATE.glowFrameId = requestAnimationFrame(step);
+      };
+      STATE.glowFrameId = requestAnimationFrame(step);
+    }
+    function applyStaticGlow() {
+      const colorMap = { blue: "#60a5fa", purple: "#a78bfa", green: "#22c55e", off: "transparent" };
+      stopGlowAnimation();
+      if (STATE.glowPref === "rgb") {
+        glow.style.opacity = ".38";
+        animateRgbGlow();
+        return;
+      }
+      const color = colorMap[STATE.glowPref] || colorMap.blue;
+      document.documentElement.style.setProperty("--glow", color);
+      glow.style.opacity = STATE.glowPref === "off" ? "0" : ".38";
+    }
+
+    function markGlowOption() {
+      ["glowBlue","glowPurple","glowGreen","glowRgb","glowOff"].forEach((id) => $(id).classList.remove("sel"));
+      if (STATE.glowPref === "blue") $("glowBlue").classList.add("sel");
+      if (STATE.glowPref === "purple") $("glowPurple").classList.add("sel");
+      if (STATE.glowPref === "green") $("glowGreen").classList.add("sel");
+      if (STATE.glowPref === "rgb") $("glowRgb").classList.add("sel");
+      if (STATE.glowPref === "off") $("glowOff").classList.add("sel");
+    }
+
+    function openPage(id) {
+      document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === id));
+      document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.page === id));
+    }
+
+    function saveDms() {
+      localStorage.setItem("cifradorDms", JSON.stringify(STATE.dms));
+    }
+    function openConfirm(message, onConfirm) {
+      confirmTitle.textContent = t("confirmAction");
+      confirmText.textContent = message;
+      STATE.confirmAction = onConfirm;
+      confirmModal.classList.add("show");
+    }
+    function closeConfirm() {
+      STATE.confirmAction = null;
+      confirmModal.classList.remove("show");
+    }
+    function clearDmSelection() {
+      STATE.dmSelectionMode = false;
+      STATE.selectedDmIds = [];
+      setFeedback(dmFeedback, "");
+      if (selectDmBtn) selectDmBtn.textContent = t("select");
+      if (deleteSelectedBtn) deleteSelectedBtn.style.display = "none";
+      if (cancelSelectionBtn) cancelSelectionBtn.style.display = "none";
+    }
+    function enterDmSelection(id) {
+      STATE.dmSelectionMode = true;
+      STATE.dmSuppressClick = true;
+      dmActions.classList.add("show");
+      if (id && !STATE.selectedDmIds.includes(id)) STATE.selectedDmIds.push(id);
+      setFeedback(dmFeedback, t("selectionHint"), "ok");
+      if (selectDmBtn) selectDmBtn.textContent = t("cancelSelection");
+      if (deleteSelectedBtn) deleteSelectedBtn.style.display = "";
+      if (cancelSelectionBtn) cancelSelectionBtn.style.display = "";
+      renderDm();
+    }
+    function toggleDmSelection(id) {
+      const idx = STATE.selectedDmIds.indexOf(id);
+      if (idx >= 0) STATE.selectedDmIds.splice(idx, 1);
+      else STATE.selectedDmIds.push(id);
+      if (!STATE.selectedDmIds.length) clearDmSelection();
+      renderDm();
+    }
+    function deleteSelectedDms() {
+      if (!STATE.selectedDmIds.length) return;
+      STATE.dms = STATE.dms.filter((m) => !STATE.selectedDmIds.includes(m.id));
+      saveDms();
+      clearDmSelection();
+      renderDm();
+    }
+    function deleteAllDms() {
+      STATE.dms = [];
+      saveDms();
+      clearDmSelection();
+      renderDm();
+    }
+    function addDm(item) {
+      STATE.dms.unshift(item);
+      if (STATE.dms.length > 10) STATE.dms = STATE.dms.slice(0, 10);
+      saveDms();
+      renderDm();
+      triggerDmGlow(item.type);
+    }
+    function iconByType(t) {
+      if (t === "kiss") return "💋";
+      if (t === "money") return "💰";
+      if (t === "protected") return "🔐";
+      return "📄";
+    }
+    function renderDm() {
+      if (!STATE.dms.length) {
+        dmActions.classList.remove("show");
+        setFeedback(dmFeedback, "");
+        dmList.innerHTML = '<div class="empty">' + t("emptyDm") + '</div>';
+        return;
+      }
+      dmActions.classList.add("show");
+      if (selectDmBtn) selectDmBtn.textContent = STATE.dmSelectionMode ? t("cancelSelection") : t("select");
+      if (deleteSelectedBtn) deleteSelectedBtn.style.display = STATE.dmSelectionMode ? "" : "none";
+      if (cancelSelectionBtn) cancelSelectionBtn.style.display = STATE.dmSelectionMode ? "" : "none";
+      dmList.innerHTML = "";
+      STATE.dms.slice(0, 5).forEach((m) => {
+        const item = document.createElement("div");
+        const isSelected = STATE.selectedDmIds.includes(m.id);
+        item.className = "item" + (STATE.dmSelectionMode ? " selecting" : "") + (isSelected ? " selected" : "");
+        const actionLabel = m.pinProtected ? t("unlock") : t("view");
+        const buttonLabel = STATE.dmSelectionMode ? '<span class="dm-check">' + (isSelected ? '✓' : '') + '</span>' : '<button class="btn" style="width:auto;padding:8px 10px;">' + actionLabel + '</button>';
+        item.innerHTML = '<div style="display:flex;gap:8px;align-items:center;min-width:0;"><div style="font-size:22px;">' + iconByType(m.type) + '</div><div style="min-width:0;"><div style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + m.title + '</div><div style="font-size:11px;color:var(--muted);">' + new Date(m.time).toLocaleString() + '</div></div></div>' + buttonLabel;
+        const pressStart = () => {
+          clearTimeout(STATE.dmLongPressTimer);
+          STATE.dmLongPressTimer = setTimeout(() => enterDmSelection(m.id), 420);
+        };
+        const pressEnd = () => {
+          clearTimeout(STATE.dmLongPressTimer);
+          STATE.dmLongPressTimer = null;
+        };
+        item.addEventListener("mousedown", pressStart);
+        item.addEventListener("touchstart", pressStart, { passive: true });
+        item.addEventListener("mouseup", pressEnd);
+        item.addEventListener("mouseleave", pressEnd);
+        item.addEventListener("touchend", pressEnd);
+        item.addEventListener("touchcancel", pressEnd);
+        item.addEventListener("click", (e) => {
+          if (STATE.dmSuppressClick) {
+            STATE.dmSuppressClick = false;
+            e.preventDefault();
+            return;
+          }
+          if (STATE.dmSelectionMode) {
+            e.preventDefault();
+            toggleDmSelection(m.id);
+            return;
+          }
+          openDmModal(m);
+        });
+        dmList.appendChild(item);
+      });
+    }
+
+    function openDmModal(msg) {
+      STATE.selectedDm = msg;
+      $("modalTitle").textContent = msg.title;
+      $("modalCode").textContent = msg.code;
+      modalDecoded.style.display = "none";
+      modalDecoded.textContent = "";
+      modalPinInput.style.display = msg.pinProtected ? "block" : "none";
+      modalPinInput.value = "";
+      setFeedback(modalFeedback, "");
+      dmModal.classList.add("show");
+    }
+    function closeDmModal() {
+      dmModal.classList.remove("show");
+    }
+
+    function resetQrScanState() {
+      STATE.scanLastAttemptAt = 0;
+      STATE.scanStartedAt = 0;
+      STATE.scanHintShown = false;
+      STATE.scanConfirmedCode = "";
+      STATE.scanHitCount = 0;
+    }
+    function ensureScanCanvas() {
+      if (!STATE.scanCanvas) {
+        STATE.scanCanvas = document.createElement("canvas");
+        STATE.scanCtx = STATE.scanCanvas.getContext("2d", { willReadFrequently: true });
+      }
+      return STATE.scanCanvas;
+    }
+    function scheduleQrScan() {
+      if (!STATE.scanRunning) return;
+      STATE.scanFrameId = requestAnimationFrame(scanVideoFrame);
+    }
+    async function startCamera() {
+      if (STATE.scanRunning) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        stopCamera(false);
+        setFeedback(qrFeedback, t("qrCameraBlocked"), "err");
+        return;
+      }
+      try {
+        stopCamera(false);
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        STATE.cameraStream = stream;
+        preview.srcObject = stream;
+        cameraWrap.style.display = "block";
+        resetQrScanState();
+        STATE.scanRunning = true;
+        STATE.scanStartedAt = Date.now();
+        await preview.play().catch(() => {});
+        setFeedback(qrFeedback, t("qrSearching"), "ok");
+        scheduleQrScan();
+      } catch (e) {
+        stopCamera(false);
+        setFeedback(qrFeedback, t("qrCameraBlocked"), "err");
+      }
+    }
+    function stopCamera(showMessage = false) {
+      STATE.scanRunning = false;
+      if (STATE.scanFrameId) cancelAnimationFrame(STATE.scanFrameId);
+      STATE.scanFrameId = null;
+      if (STATE.cameraStream) {
+        STATE.cameraStream.getTracks().forEach((t) => t.stop());
+      }
+      STATE.cameraStream = null;
+      preview.srcObject = null;
+      preview.removeAttribute("src");
+      cameraWrap.style.display = "none";
+      resetQrScanState();
+      if (showMessage) setFeedback(qrFeedback, t("cameraStopped"), "ok");
+    }
+    function scanVideoFrame(time) {
+      if (!STATE.scanRunning) return;
+      if (!preview.videoWidth || !preview.videoHeight || preview.readyState < 2) {
+        if (!STATE.scanHintShown && STATE.scanStartedAt && (Date.now() - STATE.scanStartedAt) > 4500) {
+          STATE.scanHintShown = true;
+          setFeedback(qrFeedback, t("qrScanTimeoutHint"), "err");
+        }
+        scheduleQrScan();
+        return;
+      }
+      if (time - STATE.scanLastAttemptAt < 180) {
+        scheduleQrScan();
+        return;
+      }
+      STATE.scanLastAttemptAt = time;
+      const canvas = ensureScanCanvas();
+      if (canvas.width !== preview.videoWidth || canvas.height !== preview.videoHeight) {
+        canvas.width = preview.videoWidth;
+        canvas.height = preview.videoHeight;
+      }
+      STATE.scanCtx.drawImage(preview, 0, 0, canvas.width, canvas.height);
+      const img = STATE.scanCtx.getImageData(0, 0, canvas.width, canvas.height);
+      const found = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+      if (found && found.data) {
+        const code = found.data.trim();
+        if (STATE.scanConfirmedCode === code) STATE.scanHitCount += 1;
+        else {
+          STATE.scanConfirmedCode = code;
+          STATE.scanHitCount = 1;
+        }
+        if (STATE.scanHitCount >= 2) {
+          stopCamera(false);
+          handleDecodedCode(code, "qr");
+          return;
+        }
+        setFeedback(qrFeedback, t("qrSearching"), "ok");
+      } else {
+        STATE.scanConfirmedCode = "";
+        STATE.scanHitCount = 0;
+        if (!STATE.scanHintShown && STATE.scanStartedAt && (Date.now() - STATE.scanStartedAt) > 4500) {
+          STATE.scanHintShown = true;
+          setFeedback(qrFeedback, t("qrScanTimeoutHint"), "err");
+        }
+      }
+      scheduleQrScan();
+    }
+    function decodeQrFromCanvas(canvas) {
+      const x = canvas.getContext("2d");
+      const data = x.getImageData(0, 0, canvas.width, canvas.height);
+      return jsQR(data.data, data.width, data.height);
+    }
+    function importQrFile(file) {
+      if (!file) return;
+      setFeedback(qrFeedback, t("qrSearching"), "ok");
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scales = [1, 0.75, 0.5];
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          ctx.drawImage(img, 0, 0);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imageData.data, canvas.width, canvas.height, {
+            inversionAttempts: "dontInvert"
+          });
+          if (code && code.data) {
+            handleDecodedCode(code.data, "qr");
+          } else {
+            setFeedback(qrFeedback, t("qrNoDetectImage"), "err");
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleDecodedCode(code, source) {
+      const parsed = parseCode(code.trim());
+      if (parsed.error) {
+        setFeedback(source === "qr" ? qrFeedback : homeFeedback, t("invalidCanQr"), "err");
+        return;
+      }
+      const requiresPin = parsed.pinMark === "P";
+      if (requiresPin) {
+        setFeedback(qrFeedback, t("protectedFromDm"), "ok");
+      } else if (signMatches(parsed, "")) {
+        const plain = decodeCipher(parsed.cipher);
+        setFeedback(qrFeedback, t("decodedPrefix") + ": " + plain, "ok");
+      } else {
+        setFeedback(qrFeedback, t("invalidSignature"), "err");
+      }
+    }
+
+    function createMessage(type, text, forcePin) {
+      const pin = forcePin ? STATE.pin : "";
+      const result = buildCode(text, pin);
+      if (result.error) return result;
+      STATE.latestCode = result.code;
+      outputBox.style.display = "block";
+      outputBox.textContent = result.code;
+      qrOut.style.display = "none";
+      return result;
+    }
+
+    function rand3() {
+      return String(Math.floor(Math.random() * 1000)).padStart(3, "0");
+    }
+    function profileKey(user) {
+      return "profile_" + user;
+    }
+    function avatarColorFromUser(user) {
+      const colors = ["#2563eb", "#0ea5e9", "#16a34a", "#db2777", "#ea580c", "#7c3aed"];
+      return colors[Math.abs(hash(user).charCodeAt(0)) % colors.length];
+    }
+    function collectProfiles() {
+      return Object.keys(localStorage)
+        .filter((k) => k.startsWith("profile_"))
+        .map((k) => JSON.parse(localStorage.getItem(k)))
+        .filter(Boolean);
+    }
+    function generateUserId(baseUser) {
+      const taken = new Set(collectProfiles().map((p) => p.userId));
+      let id = "";
+      do id = baseUser + "_" + rand3();
+      while (taken.has(id));
+      return id;
+    }
+    function ensureUserProfile(user) {
+      const key = profileKey(user);
+      let profile = JSON.parse(localStorage.getItem(key) || "null");
+      if (!profile) {
+        profile = {
+          username: user,
+          userId: generateUserId(user),
+          avatarColor: avatarColorFromUser(user)
+        };
+        localStorage.setItem(key, JSON.stringify(profile));
+      }
+      return profile;
+    }
+    function applyAvatar(el, profile) {
+      if (!el || !profile) return;
+      el.textContent = (profile.username || "?").slice(0, 1).toUpperCase();
+      el.style.background = profile.avatarColor || avatarColorFromUser(profile.username || "x");
+    }
+    function renderProfile() {
+      const profile = STATE.currentProfile;
+      const usernameText = profile ? profile.username : "-";
+      const userIdText = profile ? profile.userId : "-";
+      profileUsername.textContent = usernameText;
+      profileUserId.textContent = userIdText;
+      profileUsernameInput.value = usernameText;
+      profileUserIdInput.value = userIdText;
+      applyAvatar(profileAvatar, profile || { username: "U", avatarColor: "#475569" });
+    }
+    function renderModeUi() {
+      const modeText = STATE.onlineMode ? t("modeOnline") : t("modeLocal");
+      $("modePill").lastElementChild.textContent = modeText;
+      $("bottomBanner").querySelector("span").textContent = STATE.onlineMode ? t("onlineBanner") : t("offlineBanner");
+      $("sendUserBtn").classList.toggle("disabled", !STATE.onlineMode);
+      $("sendUserBtn").disabled = !STATE.onlineMode;
+      $("sendConfirmBtn").classList.toggle("disabled", !STATE.onlineMode);
+      $("sendConfirmBtn").disabled = !STATE.onlineMode;
+      modalSendBtn.classList.toggle("disabled", !STATE.onlineMode);
+      modalSendBtn.disabled = !STATE.onlineMode;
+      if (!STATE.onlineMode) $("sendUserBtn").textContent = t("sendDisabledOffline");
+      else $("sendUserBtn").textContent = t("sendToUser");
+      renderQrUserResult(STATE.userSearchResult);
+    }
+    function renderQrUserResult(profile) {
+      STATE.userSearchResult = profile || null;
+      const fallback = profile || { username: "-", userId: "-", avatarColor: "#64748b" };
+      resultUsername.textContent = fallback.username;
+      resultUserId.textContent = fallback.userId;
+      applyAvatar(resultAvatar, fallback);
+      $("sendToFoundUserBtn").classList.toggle("disabled", !profile || !STATE.onlineMode);
+      $("sendToFoundUserBtn").disabled = !profile || !STATE.onlineMode;
+    }
+    function renderOnlineDm() {
+      if (!STATE.onlineDms.length) {
+        onlineDmList.innerHTML = '<div class="empty">' + t("onlineEmpty") + '</div>';
+        return;
+      }
+      onlineDmList.innerHTML = "";
+      STATE.onlineDms.slice(0, 7).forEach((m) => {
+        const item = document.createElement("div");
+        item.className = "item";
+        item.innerHTML = '<div style="display:flex;gap:8px;align-items:center;min-width:0;"><div style="font-size:22px;">ðŸŒ</div><div style="min-width:0;"><div style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + m.title + '</div><div style="font-size:11px;color:var(--muted);">' + (m.toUserId || "-") + " · " + new Date(m.time).toLocaleString() + "</div></div></div>";
+        onlineDmList.appendChild(item);
+      });
+    }
+    function openSendModal(context = {}) {
+      const code = context.code || STATE.latestCode;
+      if (!code) {
+        setFeedback(homeFeedback, t("sendModalEmpty"), "err");
+        return;
+      }
+      STATE.sendContext = {
+        code,
+        title: context.title || t("codeTitle"),
+        targetUserId: context.targetUserId || "",
+        targetUsername: context.targetUsername || ""
+      };
+      sendModalSummary.textContent = STATE.sendContext.title;
+      sendTargetInput.value = STATE.sendContext.targetUserId || "";
+      sendTargetPreview.textContent = STATE.sendContext.targetUserId || t("sendPreviewEmpty");
+      setFeedback(sendFeedback, STATE.onlineMode ? "" : t("sendDisabledOffline"), STATE.onlineMode ? "" : "err");
+      sendModal.classList.add("show");
+    }
+    function closeSendModal() {
+      STATE.sendContext = null;
+      sendModal.classList.remove("show");
+    }
+    function executePreviewSend(targetUserId) {
+      if (!STATE.onlineMode) return setFeedback(sendFeedback, t("sendDisabledOffline"), "err");
+      const target = collectProfiles().find((p) => p.userId === targetUserId) || { userId: targetUserId, username: targetUserId };
+      STATE.onlineDms.unshift({
+        id: Date.now() + "_online",
+        title: STATE.sendContext.title,
+        code: STATE.sendContext.code,
+        toUserId: target.userId,
+        toUsername: target.username,
+        time: Date.now()
+      });
+      STATE.onlineDms = STATE.onlineDms.slice(0, 7);
+      localStorage.setItem("cifradorOnlineDms", JSON.stringify(STATE.onlineDms));
+      renderOnlineDm();
+      closeSendModal();
+      setFeedback(onlineDmFeedback, t("sentPreview"), "ok");
+    }
+    function normalizeUser(raw) {
+      return (raw || "").trim().toLowerCase().replace(/\s+/g, "_");
+    }
+    function renderUserUi(selectedUser) {
+      const createBox = $("createPassBox");
+      const loginBox = $("loginPassBox");
+      if (!selectedUser) {
+        createBox.classList.add("hidden");
+        loginBox.classList.add("hidden");
+        return;
+      }
+      const saved = localStorage.getItem("user_" + selectedUser);
+      if (saved) {
+        createBox.classList.add("hidden");
+        loginBox.classList.remove("hidden");
+      } else {
+        createBox.classList.remove("hidden");
+        loginBox.classList.add("hidden");
+      }
+    }
+
+    async function validateLogin() {
+      const user = normalizeUser(usernameInput.value);
+      const pass = $("loginPass").value;
+      if (!user) return setFeedback($("loginFeedback"), t("enterUsername"), "err");
+      const saved = localStorage.getItem("user_" + user);
+      if (!saved) return setFeedback($("loginFeedback"), t("userNotFound"), "err");
+      const hashed = await hashPassword(pass);
+      if (hashed !== saved) return setFeedback($("loginFeedback"), t("wrongPassword"), "err");
+      STATE.currentUser = user;
+      STATE.currentProfile = ensureUserProfile(user);
+      localStorage.setItem("session_user", user);
+      loginWrap.classList.add("hidden");
+      $("currentUserLabel").textContent = t("currentUser") + ": " + STATE.currentUser;
+      renderProfile();
+      setFeedback($("loginFeedback"), "");
+      $("loginPass").value = "";
+    }
+
+    async function createPassword() {
+      const user = normalizeUser(usernameInput.value);
+      const p1 = $("newPass1").value.trim();
+      const p2 = $("newPass2").value.trim();
+      if (!user) return setFeedback($("loginFeedback"), t("enterUsername"), "err");
+      if (!p1 || !p2) return setFeedback($("loginFeedback"), t("fillBothFields"), "err");
+      if (p1 !== p2) return setFeedback($("loginFeedback"), t("passMismatch"), "err");
+      if (!validatePasswordRules(p1)) return setFeedback($("loginFeedback"), t("passwordRuleError"), "err");
+      const hashedPassword = await hashPassword(p1);
+      localStorage.setItem("user_" + user, hashedPassword);
+      STATE.currentProfile = ensureUserProfile(user);
+      renderProfile();
+      $("newPass1").value = "";
+      $("newPass2").value = "";
+      updatePasswordStrength($("newPass1"), createStrengthFill, createStrengthLabel);
+      renderUserUi(user);
+      setFeedback($("loginFeedback"), t("passSavedLoginNow"), "ok");
+    }
+
+    document.querySelector(".nav").addEventListener("click", (e) => {
+      const button = e.target.closest("button[data-page]");
+      if (!button) return;
+      openPage(button.dataset.page);
+      if (button.dataset.page !== "qr") stopCamera(false);
+    });
+
+    $("modePill").addEventListener("click", () => {
+      STATE.onlineMode = !STATE.onlineMode;
+      localStorage.setItem("cfgOnlineMode", STATE.onlineMode ? "1" : "0");
+      renderModeUi();
+      $("bottomBanner").classList.add("show");
+    });
+    $("closeBannerBtn").addEventListener("click", () => {
+      $("bottomBanner").classList.remove("show");
+    });
+
+    messageInput.addEventListener("input", () => {
+      updateCounter();
+    });
+
+    pinToggle.addEventListener("click", () => {
+      STATE.pinEnabled = !STATE.pinEnabled;
+      applyPinUi();
+    });
+
+    $("generateBtn").addEventListener("click", () => {
+      const msg = messageInput.value.trim();
+      if (!msg) return setFeedback(homeFeedback, t("writeMessage"), "err");
+      if (msg.length > 200) return setFeedback(homeFeedback, t("maxChars"), "err");
+      if (!validInput(msg.toUpperCase())) {
+        messageInput.classList.add("shake");
+        setTimeout(() => messageInput.classList.remove("shake"), 350);
+        return setFeedback(homeFeedback, t("invalidChars"), "err");
+      }
+      if (STATE.pinEnabled && STATE.pin.length !== STATE.pinLength) {
+        return setFeedback(homeFeedback, t("completePinDigits") + " " + STATE.pinLength + " " + t("digitsSuffix"), "err");
+      }
+      const result = createMessage("code", msg, STATE.pinEnabled);
+      if (!result.error) setFeedback(homeFeedback, t("codeGenerated"), "ok");
+    });
+
+    $("copyBtn").addEventListener("click", async () => {
+      const copyBtn = $("copyBtn");
+      const ok = await copyTextCompat(STATE.latestCode, homeFeedback);
+      if (ok) {
+        copyBtn.textContent = t("copied");
+        setFeedback(homeFeedback, t("copied"), "ok");
+        setTimeout(() => {
+          copyBtn.textContent = t("copy");
+          setFeedback(homeFeedback, t("codeReady"));
+        }, 1500);
+      } else setFeedback(homeFeedback, t("copyFailed"), "err");
+    });
+
+    $("qrBtn").addEventListener("click", () => {
+      if (!STATE.latestCode) return setFeedback(homeFeedback, t("generateFirst"), "err");
+      qrTarget.innerHTML = "";
+      new QRCode(qrTarget, { text: STATE.latestCode, width: 180, height: 180 });
+      qrOut.style.display = "block";
+      setFeedback(homeFeedback, t("qrCreated"), "ok");
+    });
+
+    $("saveBtn").addEventListener("click", () => {
+      if (!STATE.latestCode) return setFeedback(homeFeedback, t("noMessageSave"), "err");
+      saveModal.classList.add("show");
+    });
+
+    $("saveForMeBtn").addEventListener("click", () => {
+      const parsed = parseCode(STATE.latestCode);
+      const type = parsed.pinMark === "P" ? "protected" : "code";
+      addDm({
+        id: Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+        type,
+        title: parsed.pinMark === "P" ? t("protectedTitle") : t("codeTitle"),
+        code: STATE.latestCode,
+        pinProtected: parsed.pinMark === "P",
+        time: Date.now()
+      });
+      saveModal.classList.remove("show");
+      setFeedback(homeFeedback, t("savedDm"), "ok");
+      vibrate(24);
+    });
+    $("sendUserBtn").addEventListener("click", () => {
+      if (!STATE.onlineMode) {
+        setFeedback(homeFeedback, t("sendDisabledOffline"), "err");
+        return;
+      }
+      saveModal.classList.remove("show");
+      openSendModal({ code: STATE.latestCode, title: t("codeTitle") });
+    });
+    $("saveModalCloseBtn").addEventListener("click", () => saveModal.classList.remove("show"));
+    saveModal.addEventListener("click", (e) => { if (e.target === saveModal) saveModal.classList.remove("show"); });
+
+    document.querySelectorAll("[data-quick]").forEach((btn) => btn.addEventListener("click", () => {
+      const type = btn.dataset.quick;
+      const txt = type === "kiss" ? "BESO PARA TI" : (type === "money" ? "ENVIA DINERO 100" : "SOY YO CONFIRMADO");
+      const res = createMessage(type, txt, false);
+      if (!res.error) setFeedback(homeFeedback, t("quickGenerated"), "ok");
+    }));
+
+    $("decodeBtn").addEventListener("click", () => {
+      const rawCode = $("readCodeInput").value.trim();
+      const pin = $("readPinInput").value.trim();
+      const out = $("readOutput");
+      const fb = $("readFeedback");
+      if (!rawCode) return setFeedback(fb, t("enterCode"), "err");
+      const parsed = parseCode(rawCode);
+      if (parsed.error) return setFeedback(fb, t("invalidCode"), "err");
+      if (parsed.pinMark === "P") {
+        if (!pin) return setFeedback(fb, t("pinRequired"), "err");
+        if (!signMatches(parsed, pin)) return setFeedback(fb, t("wrongPinAltered"), "err");
+      } else {
+        if (!signMatches(parsed, "")) return setFeedback(fb, t("invalidSignature"), "err");
+      }
+      out.style.display = "block";
+      out.textContent = decodeCipher(parsed.cipher);
+      setFeedback(fb, t("decodedMessage"), "ok");
+    });
+
+    $("scanBtn").addEventListener("click", startCamera);
+    $("stopScanBtn").addEventListener("click", () => stopCamera(true));
+    $("importBtn").addEventListener("click", () => $("fileInput").click());
+    $("fileInput").addEventListener("change", (e) => {
+      importQrFile(e.target.files[0]);
+      e.target.value = "";
+    });
+
+    $("modalOpenBtn").addEventListener("click", () => {
+      if (!STATE.selectedDm) return;
+      const parsed = parseCode(STATE.selectedDm.code);
+      if (parsed.error) return setFeedback(modalFeedback, t("invalidCode"), "err");
+      if (parsed.pinMark === "P") {
+        const pin = modalPinInput.value.trim();
+        if (!pin) return setFeedback(modalFeedback, t("enterPin"), "err");
+        if (!signMatches(parsed, pin)) return setFeedback(modalFeedback, t("wrongPin"), "err");
+      } else if (!signMatches(parsed, "")) {
+        return setFeedback(modalFeedback, t("invalidSignature"), "err");
+      }
+      modalDecoded.style.display = "block";
+      modalDecoded.textContent = decodeCipher(parsed.cipher);
+      setFeedback(modalFeedback, t("dmDecoded"), "ok");
+      vibrate(22);
+    });
+    $("modalSendBtn").addEventListener("click", () => {
+      if (!STATE.selectedDm) return;
+      openSendModal({ code: STATE.selectedDm.code, title: STATE.selectedDm.title });
+    });
+    $("modalCloseBtn").addEventListener("click", closeDmModal);
+    dmModal.addEventListener("click", (e) => { if (e.target === dmModal) closeDmModal(); });
+
+    $("darkToggle").addEventListener("click", () => {
+      STATE.dark = !STATE.dark;
+      $("darkToggle").classList.toggle("on", STATE.dark);
+      document.body.classList.toggle("light", !STATE.dark);
+      localStorage.setItem("cfgDark", STATE.dark ? "1" : "0");
+    });
+    $("vibrationToggle").addEventListener("click", () => {
+      STATE.vibration = !STATE.vibration;
+      $("vibrationToggle").classList.toggle("on", STATE.vibration);
+      localStorage.setItem("cfgVibration", STATE.vibration ? "1" : "0");
+    });
+    $("cfg4").addEventListener("click", () => {
+      STATE.pinLength = 4;
+      $("cfg4").classList.add("sel");
+      $("cfg6").classList.remove("sel");
+      localStorage.setItem("cfgPinLength", "4");
+      drawPinDots();
+    });
+    $("cfg6").addEventListener("click", () => {
+      STATE.pinLength = 6;
+      $("cfg6").classList.add("sel");
+      $("cfg4").classList.remove("sel");
+      localStorage.setItem("cfgPinLength", "6");
+      drawPinDots();
+    });
+    $("glowBlue").addEventListener("click", () => { STATE.glowPref = "blue"; localStorage.setItem("cfgGlow", "blue"); markGlowOption(); applyStaticGlow(); });
+    $("glowPurple").addEventListener("click", () => { STATE.glowPref = "purple"; localStorage.setItem("cfgGlow", "purple"); markGlowOption(); applyStaticGlow(); });
+    $("glowGreen").addEventListener("click", () => { STATE.glowPref = "green"; localStorage.setItem("cfgGlow", "green"); markGlowOption(); applyStaticGlow(); });
+    $("glowRgb").addEventListener("click", () => { STATE.glowPref = "rgb"; localStorage.setItem("cfgGlow", "rgb"); markGlowOption(); applyStaticGlow(); });
+    $("glowOff").addEventListener("click", () => { STATE.glowPref = "off"; localStorage.setItem("cfgGlow", "off"); markGlowOption(); applyStaticGlow(); });
+    $("logoutBtn").addEventListener("click", () => {
+      openConfirm(t("confirmLogout"), () => {
+        localStorage.removeItem("session_user");
+        STATE.currentUser = "";
+        STATE.currentProfile = null;
+        stopCamera(false);
+        loginWrap.classList.remove("hidden");
+        usernameInput.value = "";
+        $("loginPass").value = "";
+        renderUserUi("");
+        $("currentUserLabel").textContent = t("currentUser") + ": -";
+        setFeedback($("userFeedback"), t("sessionClosed"), "ok");
+      });
+    });
+    $("changePassBtn").addEventListener("click", async () => {
+      const user = STATE.currentUser;
+      if (!user) return setFeedback($("userFeedback"), t("noActiveUser"), "err");
+      const oldPass = $("oldPassCfg").value.trim();
+      const n1 = $("newPassCfg1").value.trim();
+      const n2 = $("newPassCfg2").value.trim();
+      if (!oldPass || !n1 || !n2) return setFeedback($("userFeedback"), t("fillAllFields"), "err");
+      if (n1 !== n2) return setFeedback($("userFeedback"), t("newPassMismatch"), "err");
+      if (!validatePasswordRules(n1)) return setFeedback($("userFeedback"), t("passwordRuleError"), "err");
+      const oldHash = await hashPassword(oldPass);
+      const saved = localStorage.getItem("user_" + user);
+      if (oldHash !== saved) return setFeedback($("userFeedback"), t("currentPassWrong"), "err");
+      const newHash = await hashPassword(n1);
+      localStorage.setItem("user_" + user, newHash);
+      $("oldPassCfg").value = "";
+      $("newPassCfg1").value = "";
+      $("newPassCfg2").value = "";
+      updatePasswordStrength($("newPassCfg1"), changeStrengthFill, changeStrengthLabel);
+      setFeedback($("userFeedback"), t("passUpdated"), "ok");
+    });
+    $("deleteUserBtn").addEventListener("click", () => {
+      const user = STATE.currentUser;
+      if (!user) return setFeedback($("userFeedback"), t("noActiveUser"), "err");
+      localStorage.removeItem("user_" + user);
+      localStorage.removeItem(profileKey(user));
+      localStorage.removeItem("session_user");
+      STATE.currentUser = "";
+      STATE.currentProfile = null;
+      stopCamera(false);
+      usernameInput.value = "";
+      $("loginPass").value = "";
+      $("newPass1").value = "";
+      $("newPass2").value = "";
+      $("oldPassCfg").value = "";
+      $("newPassCfg1").value = "";
+      $("newPassCfg2").value = "";
+      updatePasswordStrength($("newPass1"), createStrengthFill, createStrengthLabel);
+      updatePasswordStrength($("newPassCfg1"), changeStrengthFill, changeStrengthLabel);
+      renderUserUi("");
+      loginWrap.classList.remove("hidden");
+      $("currentUserLabel").textContent = t("currentUser") + ": -";
+      setFeedback($("loginFeedback"), t("userDeleted"), "ok");
+      setFeedback($("userFeedback"), "");
+    });
+
+    window.addEventListener("beforeunload", () => stopCamera(false));
+    $("continueAuthBtn").addEventListener("click", () => {
+      const user = normalizeUser(usernameInput.value);
+      if (!user) return setFeedback($("loginFeedback"), t("enterUsername"), "err");
+      renderUserUi(user);
+      STATE.currentProfile = ensureUserProfile(user);
+      renderProfile();
+      setFeedback($("loginFeedback"), localStorage.getItem("user_" + user) ? t("userFound") : t("userNewCreate"), "ok");
+      if (window.PublicKeyCredential) $("biometricBtn").classList.remove("hidden");
+    });
+    $("findUserBtn").addEventListener("click", () => {
+      const query = (findUserInput.value || "").trim().toLowerCase();
+      const profile = collectProfiles().find((p) => p.userId.toLowerCase() === query || p.username.toLowerCase() === query);
+      renderQrUserResult(profile || null);
+      setFeedback(findUserFeedback, profile ? profile.userId : t("userNotFoundSearch"), profile ? "ok" : "err");
+    });
+    $("sendToFoundUserBtn").addEventListener("click", () => {
+      if (!STATE.userSearchResult) return setFeedback(findUserFeedback, t("userNotFoundSearch"), "err");
+      openSendModal({
+        code: STATE.latestCode,
+        title: t("codeTitle"),
+        targetUserId: STATE.userSearchResult.userId,
+        targetUsername: STATE.userSearchResult.username
+      });
+    });
+    sendTargetInput.addEventListener("input", () => {
+      const query = sendTargetInput.value.trim().toLowerCase();
+      const profile = collectProfiles().find((p) => p.userId.toLowerCase() === query || p.username.toLowerCase() === query);
+      sendTargetPreview.textContent = profile ? (profile.username + " · " + profile.userId) : (sendTargetInput.value.trim() || t("sendPreviewEmpty"));
+    });
+    $("sendConfirmBtn").addEventListener("click", () => {
+      const targetUserId = sendTargetInput.value.trim();
+      if (!targetUserId) return setFeedback(sendFeedback, t("sendPreviewEmpty"), "err");
+      executePreviewSend(targetUserId);
+    });
+    $("sendCancelBtn").addEventListener("click", closeSendModal);
+    sendModal.addEventListener("click", (e) => { if (e.target === sendModal) closeSendModal(); });
+    $("newPass1").addEventListener("input", () => updatePasswordStrength($("newPass1"), createStrengthFill, createStrengthLabel));
+    $("newPassCfg1").addEventListener("input", () => updatePasswordStrength($("newPassCfg1"), changeStrengthFill, changeStrengthLabel));
+    $("selectDmBtn").addEventListener("click", () => {
+      if (STATE.dmSelectionMode) {
+        clearDmSelection();
+        renderDm();
+      } else enterDmSelection();
+    });
+    $("deleteSelectedBtn").addEventListener("click", () => {
+      if (!STATE.selectedDmIds.length) return setFeedback(dmFeedback, t("selectionHint"), "err");
+      openConfirm(t("confirmDeleteSelected"), () => {
+        deleteSelectedDms();
+        setFeedback(dmFeedback, t("deletedSelected"), "ok");
+      });
+    });
+    $("cancelSelectionBtn").addEventListener("click", () => {
+      clearDmSelection();
+      renderDm();
+    });
+    $("createPassBtn").addEventListener("click", createPassword);
+    $("loginBtn").addEventListener("click", validateLogin);
+    $("biometricBtn").addEventListener("click", () => {
+      setFeedback($("loginFeedback"), t("biometricsSoon"), "ok");
+    });
+    $("confirmCancelBtn").addEventListener("click", closeConfirm);
+    $("confirmOkBtn").addEventListener("click", () => {
+      const action = STATE.confirmAction;
+      closeConfirm();
+      if (action) action();
+    });
+    confirmModal.addEventListener("click", (e) => { if (e.target === confirmModal) closeConfirm(); });
+    buildKeypad();
+    applyPinUi();
+    updateCounter();
+    renderDm();
+    $("vibrationToggle").classList.toggle("on", STATE.vibration);
+    $("darkToggle").classList.toggle("on", STATE.dark);
+    document.body.classList.toggle("light", !STATE.dark);
+    if (STATE.pinLength === 6) { $("cfg6").classList.add("sel"); $("cfg4").classList.remove("sel"); }
+    markGlowOption();
+    applyStaticGlow();
+    applyLanguage();
+    renderUserUi("");
+    const activeSession = localStorage.getItem("session_user");
+    if (activeSession && localStorage.getItem("user_" + activeSession)) {
+      STATE.currentUser = activeSession;
+       STATE.currentProfile = ensureUserProfile(activeSession);
+      loginWrap.classList.add("hidden");
+      $("currentUserLabel").textContent = t("currentUser") + ": " + STATE.currentUser;
+    }
+    document.addEventListener("click", (e) => {
+      if (e.target.closest(".btn") || e.target.closest(".nav button") || e.target.closest(".toggle") || e.target.closest(".pin-opt")) {
+        vibrate(14);
+        const btn = e.target.closest(".btn");
+        if (btn) {
+          btn.classList.add("tapfx");
+          setTimeout(() => btn.classList.remove("tapfx"), 180);
+        }
+      }
+    });
+    $("langSelect").value = STATE.language;
+    $("langSelect").addEventListener("change", (e) => {
+      STATE.language = e.target.value;
+      localStorage.setItem("cfgLang", STATE.language);
+      applyLanguage();
+      renderDm();
+    });
+  </script>
+</body>
+</html>
